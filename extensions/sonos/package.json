@@ -7,7 +7,8 @@
   "author": "AntonNiklasson",
   "contributors": [
     "pastenes",
-    "krsntn"
+    "krsntn",
+    "sjelfull"
   ],
   "categories": [
     "Applications",
@@ -30,6 +31,18 @@
       "subtitle": "Sonos",
       "description": "Pick one of the household groups to be the active group",
       "mode": "view"
+    },
+    {
+      "name": "manage-speakers",
+      "title": "Manage Speakers",
+      "subtitle": "Sonos",
+      "description": "List individual speakers and join or ungroup them",
+      "mode": "view",
+      "keywords": [
+        "join",
+        "ungroup",
+        "group"
+      ]
     },
     {
       "name": "now-playing",

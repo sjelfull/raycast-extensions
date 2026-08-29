@@ -39,6 +39,13 @@ export async function formatPlayingState(state: SonosState | null): Promise<stri
 
 let manager: SonosManager | null = null;
 
+export type Speaker = {
+  name: string;
+  uuid: string;
+  groupName: string;
+  isCoordinator: boolean;
+};
+
 export async function getManager() {
   if (manager === null) {
     manager = new SonosManager();
@@ -46,6 +53,54 @@ export async function getManager() {
   }
 
   return manager;
+}
+
+export async function getSpeakers(): Promise<Speaker[]> {
+  const manager = await getManager();
+  const device = manager.Devices[0];
+
+  if (device === undefined) {
+    return [];
+  }
+
+  // Events are disabled, so cached GroupName on Devices is stale after
+  // topology changes. ZoneGroupTopology is a live query.
+  const zones = await device.ZoneGroupTopologyService.GetParsedZoneGroupState();
+
+  return zones
+    .flatMap((zone) =>
+      zone.members
+        .filter((member) => member.Invisible !== true)
+        .map((member) => ({
+          name: member.name,
+          uuid: member.uuid,
+          groupName: zone.name,
+          isCoordinator: member.uuid === zone.coordinator.uuid,
+        })),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function joinSpeakerToGroup(speakerUuid: string, otherDeviceName: string): Promise<boolean> {
+  const device = await getDeviceByUuid(speakerUuid);
+  return device.JoinGroup(otherDeviceName);
+}
+
+export async function ungroupSpeaker(speakerUuid: string): Promise<void> {
+  const device = await getDeviceByUuid(speakerUuid);
+
+  await device.AVTransportService.BecomeCoordinatorOfStandaloneGroup({ InstanceID: 0 });
+}
+
+async function getDeviceByUuid(uuid: string): Promise<SonosDevice> {
+  const manager = await getManager();
+  const device = manager.Devices.find((item) => item.Uuid === uuid);
+
+  if (device === undefined) {
+    throw new Error("Speaker not found");
+  }
+
+  return device;
 }
 
 export async function getLatestState(): Promise<SonosState | null> {
