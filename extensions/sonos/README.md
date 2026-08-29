@@ -4,3 +4,5 @@ This extension will automatically try to detect your Sonos system. Make sure thi
 as the system you are intending to control.
 
 If you have more than one group available in your system you need to explicitly pick which one to control. Use the `Set Active Group` command first, and then all the other actions will use that choice.
+
+Use `Manage Speakers` to list individual speakers, join a speaker into another speaker's group, or ungroup a speaker so it plays on its own.

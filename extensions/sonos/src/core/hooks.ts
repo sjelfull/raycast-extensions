@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { formatPlayingState, getAvailableGroups, getLatestState } from "./sonos";
+import { useCallback, useEffect, useState } from "react";
+import { Speaker, formatPlayingState, getAvailableGroups, getLatestState, getSpeakers } from "./sonos";
 import * as storage from "./storage";
 
 export function useCurrentState() {
@@ -54,5 +54,31 @@ export function useSonos() {
     availableGroups: availableGroups,
     activeGroup,
     systemDetected,
+  };
+}
+
+export function useSpeakers() {
+  const [speakers, setSpeakers] = useState<Speaker[]>();
+  const [systemDetected, setSystemDetected] = useState<boolean>(true);
+
+  const reload = useCallback(async () => {
+    try {
+      const next = await getSpeakers();
+
+      setSpeakers(next);
+      setSystemDetected(true);
+    } catch (error) {
+      setSystemDetected(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return {
+    speakers,
+    systemDetected,
+    reload,
   };
 }
