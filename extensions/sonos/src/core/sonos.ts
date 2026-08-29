@@ -1,8 +1,8 @@
 import { Toast, showToast } from "@raycast/api";
 import { SonosDevice, SonosManager } from "@svrooij/sonos";
 import { SonosState } from "@svrooij/sonos/lib/models/sonos-state";
+import { ZoneGroup } from "@svrooij/sonos/lib/models/zone-group";
 import * as storage from "./storage";
-import { isDefined } from "./utils";
 
 // Raycast commands can run in separate processes, so disable the SDK's service
 // event subscriptions before SonosManager adds listeners in @svrooij/sonos.
@@ -48,24 +48,41 @@ export type Speaker = {
 
 export async function getManager() {
   if (manager === null) {
-    manager = new SonosManager();
-    await manager.InitializeWithDiscovery(3);
+    const next = new SonosManager();
+    await next.InitializeWithDiscovery(3);
+    manager = next;
   }
 
   return manager;
 }
 
-export async function getSpeakers(): Promise<Speaker[]> {
+async function getZoneGroups(): Promise<ZoneGroup[]> {
   const manager = await getManager();
-  const device = manager.Devices[0];
+  const device = getDiscoveredDevices(manager)[0];
 
   if (device === undefined) {
     return [];
   }
 
-  // Events are disabled, so cached GroupName on Devices is stale after
-  // topology changes. ZoneGroupTopology is a live query.
-  const zones = await device.ZoneGroupTopologyService.GetParsedZoneGroupState();
+  // Events are disabled, so cached GroupName on Devices is missing or
+  // stale. ZoneGroupTopology is a live query shared by speaker and group lists.
+  return device.ZoneGroupTopologyService.GetParsedZoneGroupState();
+}
+
+function getDiscoveredDevices(manager: SonosManager): SonosDevice[] {
+  try {
+    return manager.Devices;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("No Devices available")) {
+      return [];
+    }
+
+    throw error;
+  }
+}
+
+export async function getSpeakers(): Promise<Speaker[]> {
+  const zones = await getZoneGroups();
 
   return zones
     .flatMap((zone) =>
@@ -94,7 +111,7 @@ export async function ungroupSpeaker(speakerUuid: string): Promise<void> {
 
 async function getDeviceByUuid(uuid: string): Promise<SonosDevice> {
   const manager = await getManager();
-  const device = manager.Devices.find((item) => item.Uuid === uuid);
+  const device = getDiscoveredDevices(manager).find((item) => item.Uuid === uuid);
 
   if (device === undefined) {
     throw new Error("Speaker not found");
@@ -132,11 +149,10 @@ export async function isPlaying() {
 }
 
 export async function getAvailableGroups(): Promise<string[]> {
-  const manager = await getManager();
-  const groups = manager.Devices.map((device) => device.GroupName).filter(isDefined);
-  const uniqueGroups = new Set<string>(groups);
+  const zones = await getZoneGroups();
+  const groups = new Set(zones.map((zone) => zone.name));
 
-  return Array.from(uniqueGroups);
+  return Array.from(groups);
 }
 
 export async function getActiveCoordinator(): Promise<SonosDevice | undefined> {
@@ -169,9 +185,15 @@ async function getDefaultGroup() {
 async function getCoordinatorByGroup(group: string | undefined): Promise<SonosDevice | undefined> {
   if (!group) return undefined;
 
-  const manager = await getManager();
-  const member = manager.Devices.find((device) => device.GroupName === group);
-  const coordinator = member?.Coordinator;
+  const zones = await getZoneGroups();
+  const zone = zones.find((item) => item.name === group);
 
-  return coordinator;
+  if (zone === undefined) {
+    return undefined;
+  }
+
+  const manager = await getManager();
+  const devices = getDiscoveredDevices(manager);
+
+  return devices.find((device) => device.Uuid === zone.coordinator.uuid);
 }

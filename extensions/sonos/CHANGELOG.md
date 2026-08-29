@@ -3,6 +3,7 @@
 ## [Feature] - {PR_MERGE_DATE}
 
 - Add a Manage Speakers command to list individual speakers, join a speaker into another speaker's group, or ungroup a speaker so it plays on its own
+- Fix Set Active Group showing "No Sonos system detected" when speakers were found
 
 ## [Fix] - 2026-08-21
 
